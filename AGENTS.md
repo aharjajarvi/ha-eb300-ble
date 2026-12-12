@@ -15,7 +15,7 @@ sync), and weekly schedule read/write via services.
 
 | Path | What |
 |---|---|
-| `custom_components/eb300_ble/` | The integration. **The only thing HACS ships.** |
+| `custom_components/eb300_ble/` | The integration. **The only thing the Marketplace ships.** |
 | `custom_components/eb300_ble/eb300_ble/` | The protocol library. **The only copy of it.** |
 | `tests/lib/` | Library suite, 112 tests, no `homeassistant` dependency |
 | `tests/ha/` | HA-glue suite, 329 tests, pinned `homeassistant` |
@@ -97,7 +97,7 @@ own factory schedule.
 
 1. Both suites, ruff, mypy — clean.
 2. Bump `version` in `custom_components/eb300_ble/manifest.json`.
-3. Tag `v<same version>`; HACS matches the tag against the manifest.
+3. Tag `v<same version>`; the Marketplace matches the tag against the manifest.
 4. Publish the GitHub release.
 
 ## Working style that suited this project

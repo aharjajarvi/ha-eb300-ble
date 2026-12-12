@@ -7,7 +7,7 @@ run with no radio and no hardware.
 ## Layout
 
 ```
-custom_components/eb300_ble/     the integration — the only thing HACS ships
+custom_components/eb300_ble/     the integration — the only thing the Marketplace ships
   brand/                         icon.png / icon@2x.png (HA 2026.3+ inline brands)
   eb300_ble/                     the protocol library — the ONLY copy of it
 tests/lib/                       library suite, no `homeassistant` dependency
@@ -110,10 +110,10 @@ starts, and does not restore anything itself. Snapshot first, always.
 
 1. Make the change; run both suites, `ruff` and `mypy`.
 2. Bump `version` in `custom_components/eb300_ble/manifest.json`.
-3. Tag `v<same version>` and publish a GitHub release. **HACS matches the tag
-   against the manifest version** — a mismatch shows users the wrong version
+3. Tag `v<same version>` and publish a GitHub release. **The Marketplace matches the
+   tag against the manifest version** — a mismatch shows users the wrong version
    after install.
-4. HACS users get the release; anyone tracking the default branch gets it on
+4. Marketplace users get the release; anyone tracking the default branch gets it on
    the next download.
 
 ## Adding a translation
