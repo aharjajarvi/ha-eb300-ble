@@ -12,8 +12,11 @@ name = "eb300-ble-ha-tests"
 version = "0"
 requires-python = ">=3.14.2"
 dependencies = [
-    "homeassistant==2026.9.3",
-    "pytest-homeassistant-custom-component",
+    "homeassistant==2026.12.2",
+    # Core's own test package, released in lockstep with homeassistant: keep
+    # both pins identical. It replaced pytest-homeassistant-custom-component,
+    # which stopped at HA 2026.10.4 and cannot load against 2026.12.
+    "pytest-homeassistant[bluetooth]==2026.12.2",
     "bleak-retry-connector>=4.6.3",
     # pulled in by homeassistant.components.bluetooth's import chain
     "aiousbwatcher",
@@ -27,7 +30,10 @@ package = false
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# Let Home Assistant install its httpx -> httpx2 alias before respx imports
+# httpx (pytest-homeassistant README). Its HTTP mocks still use respx.
+addopts = "-p no:respx"
 filterwarnings = [
-    "ignore::pytest.PytestRemovedIn9Warning",
     "ignore::DeprecationWarning",
 ]

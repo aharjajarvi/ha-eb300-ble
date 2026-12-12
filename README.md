@@ -7,7 +7,7 @@
 > [!NOTE]
 > **Built with AI assistance.** Written largely by an AI coding assistant
 > (Claude), directed and reviewed by one human maintainer. Every feature was
-> tested on a real EB-Therm 300 and there are 439 automated tests, but it has
+> tested on a real EB-Therm 300 and there are 441 automated tests, but it has
 > only been validated in one house, on two devices (firmware 1.2 and 1.3), and
 > no third party has reviewed the code. It controls your heating: read the
 > known gaps in [`docs/HARDWARE_NOTES.md`](docs/HARDWARE_NOTES.md) before
@@ -54,7 +54,7 @@ fails during setup rather than silently later.
 
 | | |
 |---|---|
-| Home Assistant | **2026.8.0** or newer |
+| Home Assistant | **2026.11.0** or newer |
 | Radio | A Bluetooth adapter on the HA host, **or** an ESPHome Bluetooth proxy in range. Proxies are tested and work. |
 | Hardware | Ebeco EB-Therm 300. Developed against firmware 1.2, batch 2603; also in daily use on firmware 1.3, batch 2606. |
 
@@ -382,7 +382,7 @@ commands, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the pieces fit,
 protocol, and [docs/HARDWARE_NOTES.md](docs/HARDWARE_NOTES.md) for firmware
 behaviour found on real hardware.
 
-Two test suites, 439 tests, no thermostat required:
+Two test suites, 441 tests, no thermostat required:
 
 ```sh
 ./tests/lib/run.sh      # library: protocol, crypto, advertisements, client

@@ -12,7 +12,7 @@ from eb300_ble.eb300_ble.models import DeviceInfo, ThermostatStatus
 from homeassistant import loader
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers.device_registry import format_mac
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 COMPONENT_DIR = pathlib.Path(__file__).resolve().parents[2] / "custom_components" / "eb300_ble"
 
@@ -32,8 +32,8 @@ def registered_integration(hass):
     """Make HA able to load this component by domain (config flows, entry setup).
 
     HA discovers custom integrations by scanning `<config>/custom_components`,
-    which in this harness is a directory inside pytest-homeassistant-custom-
-    component's own package -- our component is not there, it is staged onto
+    which in this harness is a directory inside pytest-homeassistant's
+    own package -- our component is not there, it is staged onto
     `PYTHONPATH` as a top-level `eb300_ble` package (see run.sh). Registering it
     in the loader cache directly is what keeps that staging honest: `pkg_path`
     is the same `eb300_ble` the tests import and patch, so there is exactly one

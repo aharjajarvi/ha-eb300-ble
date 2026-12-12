@@ -148,7 +148,7 @@ Two, deliberately separate:
 | `homeassistant` installed | **No** | Yes, version-pinned |
 | Python | 3.12+ | 3.14+ (whatever HA needs) |
 | Device double | `fakes.py::FakeEB300` | HA test harness |
-| Count | 112 | 327 |
+| Count | 112 | 329 |
 
 They cannot merge. The library suite's value is precisely that it proves the
 protocol code works with HA absent. The HA suite's value is precisely that it

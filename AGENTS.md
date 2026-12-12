@@ -18,7 +18,7 @@ sync), and weekly schedule read/write via services.
 | `custom_components/eb300_ble/` | The integration. **The only thing HACS ships.** |
 | `custom_components/eb300_ble/eb300_ble/` | The protocol library. **The only copy of it.** |
 | `tests/lib/` | Library suite, 112 tests, no `homeassistant` dependency |
-| `tests/ha/` | HA-glue suite, 327 tests, pinned `homeassistant` |
+| `tests/ha/` | HA-glue suite, 329 tests, pinned `homeassistant` |
 | `tools/` | Hardware bring-up CLIs — need a real device |
 | `docs/` | ARCHITECTURE, PROTOCOL, HARDWARE_NOTES, DEVELOPMENT |
 
@@ -35,6 +35,9 @@ sync), and weekly schedule read/write via services.
    and selector semantics move between HA releases. That has broken this
    integration at load time three times. `py_compile` does not catch it; only
    importing every module against a real `homeassistant` package does.
+
+   `pytest-homeassistant` is released in lockstep with HA and pins it exactly:
+   move both pins together.
 
    The pin tracks *the instance*, not the newest release — that is what makes a
    green run mean something about the deployment. The `ha-latest` job in
@@ -62,7 +65,7 @@ uv run --project tests/lib ruff check .
 uv run --project tests/lib mypy
 ```
 
-439 tests, all four clean. None of them need hardware.
+441 tests, all four clean. None of them need hardware.
 
 Coverage is worth checking before believing a path is tested — `./tests/ha/run.sh
 --cov=eb300_ble --cov-report=term-missing`. Everything under

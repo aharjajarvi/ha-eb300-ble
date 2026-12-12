@@ -75,15 +75,15 @@ def _climate(status, *, use_room_sensor):
 
 def test_climate_following_the_floor_sensor_reports_unknown_when_it_faults():
     status = _status(floor_error=int(SensorErrorCode.OPEN_CIRCUIT))
-    assert _climate(status, use_room_sensor=False).current_temperature is None
+    assert _climate(status, use_room_sensor=False).native_current_temperature is None
 
 
 def test_climate_following_the_room_sensor_ignores_a_floor_fault():
     """The installation this whole case came from: room control, no floor sensor."""
     status = _status(floor_error=int(SensorErrorCode.OPEN_CIRCUIT))
-    assert _climate(status, use_room_sensor=True).current_temperature == 23.3
+    assert _climate(status, use_room_sensor=True).native_current_temperature == 23.3
 
 
 def test_climate_reports_its_sensor_normally_when_healthy():
-    assert _climate(_status(floor=257), use_room_sensor=False).current_temperature == 25.7
-    assert _climate(_status(), use_room_sensor=True).current_temperature == 23.3
+    assert _climate(_status(floor=257), use_room_sensor=False).native_current_temperature == 25.7
+    assert _climate(_status(), use_room_sensor=True).native_current_temperature == 23.3

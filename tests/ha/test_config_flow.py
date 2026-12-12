@@ -25,7 +25,7 @@ from eb300_ble.eb300_ble.exceptions import EB300ConnectionError, HandshakeError
 from homeassistant.config_entries import SOURCE_BLUETOOTH, SOURCE_USER
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.device_registry import format_mac
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 PSK = bytes(range(32))

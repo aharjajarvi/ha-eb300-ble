@@ -45,7 +45,7 @@ from eb300_ble.eb300_ble.models import DeviceInfo, HomeProgram
 from eb300_ble.eb300_ble.protocol import HomeProgramEvent
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 
 def _coordinator(hass):

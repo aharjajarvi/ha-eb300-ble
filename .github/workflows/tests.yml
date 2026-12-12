@@ -49,8 +49,11 @@ jobs:
         # tests/ha/pyproject.toml pins the version the target instance runs, on
         # purpose (AGENTS.md rule 3). Dropping the pin here lets uv resolve the
         # newest release instead, without that choice being committed anywhere.
+        # pytest-homeassistant pins homeassistant exactly, so it is unpinned too.
+        # (Its predecessor did the same; until 2026-12 this job only unpinned
+        # homeassistant and so silently kept testing 2026.10.4 as "latest".)
         run: |
-          sed -i 's/"homeassistant==[0-9.]*"/"homeassistant"/' tests/ha/pyproject.toml
+          sed -i 's/"homeassistant==[0-9.]*"/"homeassistant"/; s/"pytest-homeassistant\[bluetooth\]==[0-9.]*"/"pytest-homeassistant[bluetooth]"/' tests/ha/pyproject.toml
           rm -f tests/ha/uv.lock
       - name: Report the version under test
         run: grep homeassistant tests/ha/pyproject.toml

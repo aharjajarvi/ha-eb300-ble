@@ -55,7 +55,7 @@ async def async_setup_entry(
 
 class EB300Climate(EB300Entity, ClimateEntity):
     _attr_name = None  # single climate entity per device: use the device name
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_hvac_modes = [HVACMode.HEAT, HVACMode.OFF]  # noqa: RUF012 - ClimateEntity declares these as instance attrs
     _attr_preset_modes = [_PRESET_MANUAL, _PRESET_HOME]  # noqa: RUF012
     _attr_min_temp = MIN_TARGET_TEMP_C
@@ -97,7 +97,7 @@ class EB300Climate(EB300Entity, ClimateEntity):
         self._write_task = None
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         """`None` when the device cannot read the sensor this entity follows.
 
         The status struct still carries a temperature for an unreadable sensor,
@@ -113,7 +113,7 @@ class EB300Climate(EB300Entity, ClimateEntity):
         return None if status.floor_sensor_error else status.floor_temperature_c
 
     @property
-    def target_temperature(self) -> float:
+    def native_target_temperature(self) -> float:
         if self._pending_temperature_c is not None:
             return self._pending_temperature_c
         return self.coordinator.data.status.current_set_temperature_c
