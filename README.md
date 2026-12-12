@@ -2,7 +2,7 @@
 
 [![Validate](https://github.com/aharjajarvi/ha-eb300-ble/actions/workflows/validate.yml/badge.svg)](https://github.com/aharjajarvi/ha-eb300-ble/actions/workflows/validate.yml)
 [![Tests](https://github.com/aharjajarvi/ha-eb300-ble/actions/workflows/tests.yml/badge.svg)](https://github.com/aharjajarvi/ha-eb300-ble/actions/workflows/tests.yml)
-[![hacs](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz)
+[![Marketplace](https://img.shields.io/badge/Marketplace-Default-41BDF5.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=aharjajarvi&repository=ha-eb300-ble&category=integration)
 
 > [!NOTE]
 > **Built with AI assistance.** Written largely by an AI coding assistant
@@ -41,7 +41,7 @@ Two things worth knowing:
 You can confirm a device is enabled before installing anything. The EB300's BLE
 advertisement carries an encryption-flags byte, and **bit 5 set means the Open
 API key is provisioned**. `tools/scan.py` in this repo decodes and prints
-exactly that, and needs no key of its own. (HACS installs only the integration;
+exactly that, and needs no key of its own. (The Marketplace installs only the integration;
 clone the repository to run the tools — see
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).)
 
@@ -62,10 +62,16 @@ fails during setup rather than silently later.
 
 ## Install
 
-### HACS (recommended)
+### Marketplace (recommended)
 
-1. In HACS, search for **Ebeco EB-Therm 300 (BLE)**.
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=aharjajarvi&repository=ha-eb300-ble&category=integration)
+
+1. Click the button above, or go to **Settings → Marketplace** and search for
+   **Ebeco EB-Therm 300 (BLE)**.
 2. Download it, then restart Home Assistant.
+
+The Marketplace is what HACS became when it was built into Home Assistant in
+2026.11, so there is no separate HACS install needed.
 
 ### Manual
 
