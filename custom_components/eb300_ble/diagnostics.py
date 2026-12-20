@@ -12,7 +12,7 @@ from homeassistant.core import HomeAssistant
 
 from . import EB300ConfigEntry
 from .const import CONF_PSK
-from .eb300_ble.const import SensorErrorCode
+from .eb300_ble.const import SensorErrorCode, SensorType
 
 TO_REDACT = {CONF_PSK, "address", "serial"}
 
@@ -22,10 +22,18 @@ def _sensor_error(raw: int) -> str:
 
     Worth having in every bug report: a non-zero code here is why a temperature
     sensor reads `unknown` (sensor.py suppresses the device's placeholder), and
-    it separates a broken sensor from one that was never wired.
+    it separates a broken sensor from one that was never wired. Code 4 is
+    `no_reading_yet`: the first seconds after the thermostat starts.
     """
     try:
         return SensorErrorCode(raw).name.lower()
+    except ValueError:
+        return f"unknown_{raw}"
+
+
+def _sensor_type(raw: int) -> str:
+    try:
+        return SensorType(raw).name.lower()
     except ValueError:
         return f"unknown_{raw}"
 
@@ -63,6 +71,11 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: EB300Co
             "program_raw": data.status.current_program,
             "time_to_target": data.status.time_to_target,
             "energy_meter_minutes": data.status.energy_meter,
+            # Which sensor the thermostat regulates on and limits with (Rev 1.2
+            # §5.7). Tells a room-only install with an unwired floor sensor
+            # (floor error 1, a normal setup) from a broken floor sensor.
+            "regulating_sensor": _sensor_type(data.status.regulating_sensor),
+            "limiting_sensor": _sensor_type(data.status.limiting_sensor),
         },
         "rssi": data.rssi,
         "config": {

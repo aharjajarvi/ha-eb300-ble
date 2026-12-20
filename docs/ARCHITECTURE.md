@@ -68,6 +68,7 @@ Three mechanisms keep this bounded:
 |---|---|---|
 | `_CONNECTION_SEMAPHORE` | 1, process-global | Multiple thermostats queue rather than race for slots — and so does the config flow's key validation, which connects through the same `async_run_once`. Stronger than a stagger-offset scheme, and makes one unnecessary. |
 | `CONNECT_RETRY_ATTEMPTS` | 2 | Measured ~6 % single-attempt connect-timeout rate on real hardware. One retry takes the compound failure rate to ~0.36 %. |
+| `HANDSHAKE_BUSY_RETRY_DELAY` | 1 s | Wait before retrying after a handshake `BUSY` (firmware 1.5+, Open API Rev 1.2 §6). A rejected key is not retried at all; `BUSY` and the other link errors are not rejections. |
 | `BLE_OPERATION_TIMEOUT` | 45 s | Hard ceiling on one connect+operation. The only lever that actually bounds an unreachable device — see [HARDWARE_NOTES.md](HARDWARE_NOTES.md). |
 
 ## What one poll reads
@@ -77,13 +78,16 @@ Three mechanisms keep this bounded:
 2. `read_status()` — PID `0x1004`, the big status struct: temperatures, relay
    state, power, active program, error flags, energy meter.
 3. One **batched** request carrying four GETs — key lock, language, screensaver,
-   user calibration. These are not part of the status struct. Batching keeps
-   the cycle at one extra round trip rather than four.
+   user calibration — and a SET of the device clock. The GETs are not part of
+   the status struct; the clock write is what Open API Rev 1.2 §5.2 asks for on
+   every connection. Batching keeps the cycle at one extra round trip rather
+   than five. A refused clock write is logged and ignored; a refused GET fails
+   the poll.
 4. RSSI, read from HA's Bluetooth stack rather than from the device.
 
 The energy meter is taken from the field embedded in the `0x1004` status
-struct, not from PID `0x1020` — that PID returns `NOT_IMPLEMENTED` on at least
-one observed firmware, while the struct field is part of every poll anyway.
+struct, not from PID `0x1020` — that PID returns `NOT_IMPLEMENTED` before
+firmware 1.5, while the struct field is part of every poll anyway.
 
 A key lock, language, screensaver or program value with no name in this
 integration (a newer firmware's, say) decodes to `None`: that one entity reads

@@ -1,6 +1,6 @@
 """Protocol constants: PIDs, UUIDs, enums, error codes.
 
-Source: Ebeco EB300 Open Local API, Rev 1.0 (2026-03-27), published by Ebeco AB:
+Source: Ebeco EB300 Open Local API, Rev 1.2 (2026-12-04), published by Ebeco AB:
 https://www.ebeco.com/en/solutions/underfloor-heating/ebeco-open-api
 """
 
@@ -31,7 +31,9 @@ HKDF_SALT = b"bg22-psk-salt-ebeco"
 PSK_LEN = 32
 
 COUNTER_MAX = 0xFFFF
-COUNTER_REHANDSHAKE_THRESHOLD = 0xFFF0  # force reconnect when this close to wraparound
+# The counter does not wrap (Rev 1.2 §4.6): after 65535 firmware 1.5+ answers
+# SESSION_EXPIRED and closes the channel. Reconnect well before that.
+COUNTER_REHANDSHAKE_THRESHOLD = 0xFFF0
 
 
 class OuterMessageType(IntEnum):
@@ -43,7 +45,7 @@ class OuterMessageType(IntEnum):
     SERVER_HMAC = 0x03
     ENCRYPTED_DATA = 0x04
     UNENCRYPTED_DATA = 0x05
-    CLOSE_CONNECTION = 0x06
+    CLOSE_SESSION = 0x06  # ends the session on this channel; the BLE link stays up
     ERROR = 0x0F
 
 
@@ -85,6 +87,25 @@ class ErrorCode(IntEnum):
     NOT_IMPLEMENTED = 9
     CRYPTO_ERROR = 10
     VERIFICATION_FAILED = 11
+    # Outer-level (link) codes: only ever in an 0x4F error frame, never in OpStatus.
+    NONCE_EXPECTED = 16
+    HMAC_EXPECTED = 17
+    DATA_EXPECTED = 18
+    KEY_NOT_SET = 19
+    COMMUNICATION_ERROR = 20
+    SESSION_EXPIRED = 21  # firmware 1.5+
+    BUSY = 22  # firmware 1.5+
+    MTU_TOO_SMALL = 23  # firmware 1.5+
+
+
+# Handshake error codes that say nothing about the key: the link or the device
+# is not ready, and a later attempt with the same PSK can succeed. BUSY also
+# follows three failed handshakes on one connection, but those failures were
+# themselves reported (and acted on) as rejections already.
+TRANSIENT_HANDSHAKE_ERRORS = frozenset(
+    {ErrorCode.COMMUNICATION_ERROR, ErrorCode.SESSION_EXPIRED, ErrorCode.BUSY, ErrorCode.MTU_TOO_SMALL}
+)
+MIN_ATT_MTU = 185
 
 
 def op_status(error_code: int, operation: int) -> int:
@@ -186,7 +207,7 @@ ERROR_FLAG_RELAY_SENSOR_OPEN = 0x0100
 ERROR_FLAG_RELAY_SENSOR_SHORT = 0x0200
 ERROR_FLAG_RELAY_OVERTEMP = 0x0400
 ERROR_FLAG_STARTUP_MODE = 0x1000
-ERROR_FLAG_POWER_CONTROL_ACTIVE = 0x2000
+# 0x2000 was "Power control active" in Rev 1.0; Rev 1.2 marks it reserved.
 ERROR_FLAG_POWER_OFF = 0x4000
 
 ERROR_FLAG_NAMES: dict[int, str] = {
@@ -200,7 +221,6 @@ ERROR_FLAG_NAMES: dict[int, str] = {
     ERROR_FLAG_RELAY_SENSOR_SHORT: "relay_sensor_short_circuit",
     ERROR_FLAG_RELAY_OVERTEMP: "relay_over_temperature",
     ERROR_FLAG_STARTUP_MODE: "startup_mode_active",
-    ERROR_FLAG_POWER_CONTROL_ACTIVE: "power_control_active",
     ERROR_FLAG_POWER_OFF: "power_off",
 }
 
@@ -209,8 +229,15 @@ class SensorErrorCode(IntEnum):
     OK = 0
     OPEN_CIRCUIT = 1
     SHORT_CIRCUIT = 2
-    LOOKUP_TABLE_ERROR = 3
-    NOT_CONFIGURED = 4
+    LOOKUP_TABLE_ERROR = 3  # or no new reading from the measurement
+    NO_READING_YET = 4  # the first seconds after start. Rev 1.0 called this "not configured"
+
+
+class SensorType(IntEnum):
+    """RegulatingSensor / LimitingSensor in the status (Rev 1.2 §5.7)."""
+
+    ROOM = 0
+    FLOOR = 1
 
 
 THERMOSTAT_STATUS_LEN = 38

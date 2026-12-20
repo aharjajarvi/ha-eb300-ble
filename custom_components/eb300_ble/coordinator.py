@@ -23,13 +23,15 @@ from .const import (
     BLE_OPERATION_TIMEOUT,
     CONNECT_RETRY_ATTEMPTS,
     DEFAULT_SCAN_TIMEOUT,
+    HANDSHAKE_BUSY_RETRY_DELAY,
     POST_WRITE_SETTLE_SECONDS,
     REQUEST_TIMEOUT_SECONDS,
     WEEKDAYS,
 )
-from .eb300_ble.client import BleakTransport, EB300Client
+from .eb300_ble.client import BleakTransport, EB300Client, clock_payload
 from .eb300_ble.const import PID, KeyLock, Language, Operation, Program, ScreensaverType
 from .eb300_ble.exceptions import (
+    DeviceError,
     EB300ConnectionError,
     EB300Error,
     HandshakeError,
@@ -151,14 +153,27 @@ class EB300Coordinator(DataUpdateCoordinator[EB300Data]):
         # aren't part of the 0x1004 status struct, so they need their own GETs
         # — batched into one encrypted frame to keep this to a single extra
         # round trip per poll cycle rather than four.
-        key_lock_resp, language_resp, screensaver_resp, calibration_resp = await client.request_batch(
+        #
+        # The clock write rides in the same frame. The thermostat has no time
+        # source of its own, and Open API Rev 1.2 §5.2 asks for the time on
+        # every connection, as the Ebeco app does. It is the one request here
+        # allowed to fail without failing the poll.
+        responses = await client.request_batch(
             [
                 (Operation.GET, PID.KEY_LOCK, b""),
                 (Operation.GET, PID.LANGUAGE, b""),
                 (Operation.GET, PID.SCREENSAVER_TYPE, b""),
                 (Operation.GET, PID.CALIBRATION_USER, b""),
-            ]
+                (Operation.SET, PID.NTP_TIME, clock_payload()),
+            ],
+            raise_on_error=False,
         )
+        for response in responses[:4]:
+            if response.error:
+                raise DeviceError(response.error, pid=response.pid)
+        key_lock_resp, language_resp, screensaver_resp, calibration_resp, clock_resp = responses
+        if clock_resp.error:
+            _LOGGER.debug("%s did not take the clock: %s", self.address, DeviceError(clock_resp.error, pid=PID.NTP_TIME))
         # Room and floor only: the triplet's third value is the relay offset,
         # which the device forces to 0 and nothing here uses.
         if len(calibration_resp.data) < 4:
@@ -378,6 +393,8 @@ async def async_with_retries(
                 # more attempts only burn shared BLE connection slots before
                 # failing the same way.
                 break
+            if isinstance(exc, HandshakeError) and exc.is_busy and attempt < CONNECT_RETRY_ATTEMPTS:
+                await asyncio.sleep(HANDSHAKE_BUSY_RETRY_DELAY)
     assert last_error is not None
     raise last_error
 

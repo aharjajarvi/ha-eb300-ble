@@ -51,6 +51,7 @@ class FakeEB300:
         self._pid_table: dict[int, Callable[[InnerMessage], tuple[int, bytes]]] = {}
         self._pending_push: tuple[int, bytes] | None = None
         self.drop_next_response = False
+        self.nonce_error: int | None = None  # answer the client nonce with this ERROR code
         self.connect_calls = 0
         self.disconnect_calls = 0
 
@@ -138,6 +139,8 @@ class FakeEB300:
     def _handle_client_nonce(self, payload: bytes) -> bytes:
         if not self.provisioned:
             return build_outer(OuterMessageType.ERROR, bytes([ErrorCode.INVALID_PARAMETER]))
+        if self.nonce_error is not None:
+            return build_outer(OuterMessageType.ERROR, bytes([self.nonce_error]))
         self._client_nonce = payload[:NONCE_LEN]
         self._server_nonce = os.urandom(NONCE_LEN)
         return build_outer(OuterMessageType.SERVER_NONCE, self._server_nonce)

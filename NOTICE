@@ -3,8 +3,8 @@ ha-eb300-ble — third-party attributions
 
 Protocol
 --------
-This integration implements the Ebeco EB300 Open Local API, Rev 1.0
-(2026-03-27).
+This integration implements the Ebeco EB300 Open Local API, Rev 1.2
+(2026-12-04).
 
     Source: Ebeco AB
     https://www.ebeco.com/en/solutions/underfloor-heating/ebeco-open-api

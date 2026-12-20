@@ -28,8 +28,24 @@ class HandshakeError(EB300Error):
         HMAC mismatch. A timeout (step 0) or a malformed/unexpected message
         type is a connectivity or protocol problem and retrying it can
         succeed, so callers must not treat those as an auth failure.
+
+        Nor are the link codes firmware 1.5 added (Rev 1.2 §6): BUSY, an MTU
+        below 185, a used-up counter space, a general link error. Those come
+        back as an ERROR frame like a rejection does, but say nothing about
+        the key.
         """
-        return self.error_code is not None or self.step == 4
+        from .const import TRANSIENT_HANDSHAKE_ERRORS
+
+        if self.error_code is not None:
+            return self.error_code not in TRANSIENT_HANDSHAKE_ERRORS
+        return self.step == 4
+
+    @property
+    def is_busy(self) -> bool:
+        """The device asked for a short wait before the next client nonce."""
+        from .const import ErrorCode
+
+        return self.error_code == ErrorCode.BUSY
 
 
 class DeviceError(EB300Error):

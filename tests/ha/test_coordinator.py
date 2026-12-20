@@ -360,8 +360,8 @@ async def test_reading_the_program_returns_what_the_device_has(hass):
 # --- `_poll`: four batched GETs matched to their responses positionally ---
 
 
-def _response(payload: bytes):
-    return MagicMock(data=payload)
+def _response(payload: bytes, error: int = 0, pid: int = 0):
+    return MagicMock(data=payload, error=error, pid=pid)
 
 
 _CALIBRATION = struct.pack("<hhh", 5, -3, 0)
@@ -374,6 +374,7 @@ def _polling_client(
     screensaver=bytes([ScreensaverType.TEMPERATURE]),
     calibration=_CALIBRATION,
     status=None,
+    clock_error=0,
 ):
     client = MagicMock()
     client.read_device_info = AsyncMock(
@@ -381,7 +382,13 @@ def _polling_client(
     )
     client.read_status = AsyncMock(return_value=status if status is not None else make_status())
     client.request_batch = AsyncMock(
-        return_value=[_response(key_lock), _response(language), _response(screensaver), _response(calibration)]
+        return_value=[
+            _response(key_lock),
+            _response(language),
+            _response(screensaver),
+            _response(calibration),
+            _response(b"", error=clock_error, pid=PID.NTP_TIME),
+        ]
     )
     return client
 
@@ -479,7 +486,41 @@ async def test_a_poll_assembles_every_field_from_its_own_response(hass):
         (Operation.GET, PID.LANGUAGE),
         (Operation.GET, PID.SCREENSAVER_TYPE),
         (Operation.GET, PID.CALIBRATION_USER),
+        (Operation.SET, PID.NTP_TIME),
     ]
+
+
+async def test_every_poll_writes_the_clock_as_utc_epoch(hass):
+    """Open API Rev 1.2 §5.2: write the time on every connection, as UTC epoch
+    seconds. Adding the UTC offset would shift the whole home program."""
+    client = _polling_client()
+    with patch("eb300_ble.eb300_ble.client.time.time", return_value=1_766_000_000.7):
+        await _poll_once(hass, client)
+
+    requests = client.request_batch.await_args.args[0]
+    assert requests[-1] == (Operation.SET, PID.NTP_TIME, struct.pack("<I", 1_766_000_000))
+    assert client.request_batch.await_args.kwargs == {"raise_on_error": False}
+
+
+async def test_a_refused_clock_write_does_not_fail_the_poll(hass, caplog):
+    import logging
+
+    with caplog.at_level(logging.DEBUG, logger="eb300_ble.coordinator"):
+        data = await _poll_once(hass, _polling_client(clock_error=7))
+
+    assert data.language is Language.FINNISH
+    assert any("did not take the clock" in r.getMessage() for r in caplog.records)
+
+
+async def test_a_refused_config_read_still_fails_the_poll(hass):
+    """`raise_on_error=False` is for the clock only: a GET that errors must not
+    be decoded as if its payload were a value."""
+    from homeassistant.helpers.update_coordinator import UpdateFailed
+
+    client = _polling_client()
+    client.request_batch.return_value[1] = _response(b"", error=5, pid=PID.LANGUAGE)
+    with pytest.raises(UpdateFailed, match="UNAUTHORIZED"):
+        await _poll_once(hass, client)
 
 
 async def test_a_poll_with_no_advertisement_reports_no_rssi(hass):

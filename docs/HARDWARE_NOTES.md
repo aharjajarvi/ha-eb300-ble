@@ -8,9 +8,66 @@ A second device (**firmware 1.3, batch 2606**) has run in everyday use since
 2026-09 with no behaviour differing from the reference device observed. The
 attended write-path tests below were run on the reference device only.
 
+Both devices were updated to **firmware 1.7** on 2026-12-20. Findings below
+are from 1.2/1.3 unless they say otherwise; what 1.7 has confirmed so far is
+in *Open API Rev 1.2: still to verify*.
+
 Nothing here is a bug in this integration. It is the list of things that cost
 real debugging time, kept so the next person does not have to pay for them
 again.
+
+Ebeco's Open API Rev 1.2 (2026-12-04) has since written down several of these
+findings (MAC as serial, two-part firmware string, `0x1082` while Home runs,
+inactive slots, the 20.0 °C placeholder, the energy-meter PID). They are kept
+here as the hardware evidence.
+
+---
+
+## Open API Rev 1.2: still to verify
+
+Rev 1.2 changes that are implemented from the specification only, or that the
+entities could use once confirmed. To check on **firmware 1.7** (both devices
+are being updated). Read paths are free to exercise; anything marked *write*
+needs the usual go-ahead and a `tools/session.py --snapshot` first.
+
+- [~] **Clock on every poll.** The poll's batch now ends with an NTP Time SET.
+  2026-12-20, both devices on 1.7: polls with the five-request frame succeed
+  (no warnings, no unavailable entities), so the device answers a GET/SET mix
+  in one frame. A refused clock write would only show at debug level; still to
+  check that the displayed clock is right (UTC written, thermostat
+  applies UTC+1 and DST). *Write* — but it is what the app does on every
+  connection.
+- [~] **Status bytes 10/11** (`regulating_sensor`, `limiting_sensor` in
+  diagnostics). 2026-12-20, firmware 1.7: both devices read `floor`/`floor`
+  (value 1, so the bytes are filled in), matching floor-sensor installs. Still
+  to compare against another control method set in the Ebeco app. Also read them on firmware 1.2/1.3 if a
+  device is still on it, to learn whether old firmware fills them. If they are
+  reliable, two follow-ups become possible: the `climate` entity could follow
+  the regulating sensor instead of the *Use room sensor* option, and the
+  sensor-fault binary sensors could ignore a sensor the thermostat does not use
+  (Rev 1.2 calls an unwired, unused sensor's error 1 a normal installation).
+- [ ] **Status lag after a SET.** Rev 1.2: up to about 1.5 s on firmware ≤ 1.7,
+  none later. 3 s settle poll stays; note whether 1.7 already shows the new
+  value on the write's own connection.
+- [x] **Firmware string**: `"1.7"` on both devices (batch 2603 and 2606), 2026-12-20.
+- [ ] **Energy Meter PID `0x1020`** should answer on 1.5+. Compare with the
+  status field.
+- [ ] **MTU**: `tools/gatt_dump.py` through the ESPHome proxy; must be ≥ 185 or
+  firmware 1.5+ refuses the handshake with error 23.
+- [ ] **ErrorFlags `0x2000`**: now reserved. Note if it is ever set.
+- [ ] **Handshake link errors (21–23)** have only been tested against the fake
+  device. `BUSY` should be rare: each attempt is a new connection.
+- [ ] **Relay temperature after a device restart.** 2026-12-20 10:48, the
+  batch 2606 device's first status after its restart (the 1.3 → 1.7 update,
+  old integration code): room and floor `unknown` (sensor errors non-zero,
+  correctly suppressed), `Problem` on for one poll, and **relay temperature
+  exactly 20.0** between 26.7 and 25.5. The relay has no per-sensor error
+  code, so the 200 placeholder reaches the relay sensor. Which flag was set is
+  not recorded; capture diagnostics on the next restart before choosing what
+  to gate the relay reading on.
+- [ ] **Status advertisements** (`0x0C01`, burst reassembly): the chunk-count
+  fix follows the spec and an end-to-end test of the documented layout, never
+  a real advert. *Write* (setup command).
 
 ---
 
@@ -115,18 +172,25 @@ distinction that matters at that point. `SensorErrorCode` is in the
 diagnostics download for anyone who needs to tell a disconnected sensor from a
 broken one.
 
+Rev 1.2 confirms all of it: a non-zero code means the reading is the last valid
+one, or 200 if there has been none since start; an unused sensor still gets an
+error code but sets no `ErrorFlags` bit. Code 4 is "no reading yet", the first
+seconds after start — not "not configured", as Rev 1.0 had it.
+
 ### Device info is not what you would guess
 
 - The serial-number PID returns the device's **MAC as a string**, not a
   distinct serial.
 - `firmware_version` is `"1.2"` — an opaque string, not semver.
 - PID `0x1020` (Energy Meter) returns `NOT_IMPLEMENTED` on this firmware. The
-  energy figure is in the `0x1004` status struct anyway.
+  energy figure is in the `0x1004` status struct anyway. Rev 1.2: the PID
+  exists from firmware 1.5.
 
 ### Home Assistant may report the name differently than the device broadcasts
 
 The device broadcasts `EB300`; HA/bleak has been observed reporting it as
-`EBECO.EB300`. **Do not match on the name.** The config flow matches on
+`EBECO.EB300` — the GATT Device Name, which hosts cache after the first
+connection (Rev 1.2 §3.1). **Do not match on the name.** The config flow matches on
 manufacturer ID (`0x0F93`) or the Open API service UUID instead, the same as
 the discovery matchers in `manifest.json`.
 

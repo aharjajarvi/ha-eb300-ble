@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from . import protocol
-from .const import ERROR_FLAG_NAMES, Program, SensorErrorCode
+from .const import ERROR_FLAG_NAMES, Program, SensorErrorCode, SensorType
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +38,10 @@ class ThermostatStatus:
     floor_sensor_error: int
     current_program: int
     energy_meter: int  # cumulative relay-on minutes
+    # 0 = room, 1 = floor (Open API Rev 1.2 §5.7). Defaulted so fixtures written
+    # before Rev 1.2 documented these bytes keep meaning "room only".
+    regulating_sensor: int = 0
+    limiting_sensor: int = 0
 
     @classmethod
     def from_bytes(cls, data: bytes) -> ThermostatStatus:
@@ -61,6 +65,8 @@ class ThermostatStatus:
                 "floor_sensor_error": self.floor_sensor_error,
                 "current_program": self.current_program,
                 "energy_meter": self.energy_meter,
+                "regulating_sensor": self.regulating_sensor,
+                "limiting_sensor": self.limiting_sensor,
             }
         )
 
@@ -94,12 +100,27 @@ class ThermostatStatus:
         return Program(self.current_program)
 
     @property
+    def regulating_sensor_type(self) -> SensorType | None:
+        return _sensor_type(self.regulating_sensor)
+
+    @property
+    def limiting_sensor_type(self) -> SensorType | None:
+        return _sensor_type(self.limiting_sensor)
+
+    @property
     def room_sensor_fault(self) -> SensorErrorCode:
         return SensorErrorCode(self.room_sensor_error)
 
     @property
     def floor_sensor_fault(self) -> SensorErrorCode:
         return SensorErrorCode(self.floor_sensor_error)
+
+
+def _sensor_type(raw: int) -> SensorType | None:
+    try:
+        return SensorType(raw)
+    except ValueError:
+        return None
 
 
 @dataclass(frozen=True, slots=True)

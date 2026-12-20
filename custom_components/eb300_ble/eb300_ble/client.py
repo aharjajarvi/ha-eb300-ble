@@ -26,10 +26,12 @@ from .const import (
     CHAR_DATA_STREAM_RX,
     CHAR_DATA_STREAM_TX,
     MAX_INNER_PAYLOAD,
+    MIN_ATT_MTU,
     NONCE_LEN,
     PID,
     TEMP_MAX_DECIDEG,
     TEMP_MIN_DECIDEG,
+    ErrorCode,
     KeyLock,
     Language,
     Operation,
@@ -181,6 +183,28 @@ class BleakTransport:
         self._client = None
 
 
+def clock_payload(timestamp: int | None = None) -> bytes:
+    """NTP Time SET data: the current UTC epoch as u32. The thermostat applies its own time zone."""
+    return struct.pack("<I", int(timestamp if timestamp is not None else time.time()))
+
+
+def _error_name(code: int) -> str:
+    try:
+        return f"{code} ({ErrorCode(code).name})"
+    except ValueError:
+        return str(code)
+
+
+# Rev 1.2 §6: what a step-1 ERROR frame means, for the codes that are not a key problem.
+_STEP1_HINTS: dict[int, str] = {
+    ErrorCode.BUSY: "another handshake is in progress, or the device is throttling after failed handshakes",
+    ErrorCode.MTU_TOO_SMALL: f"the BLE link's ATT MTU is below {MIN_ATT_MTU}",
+    ErrorCode.SESSION_EXPIRED: "message counter space used up",
+    ErrorCode.COMMUNICATION_ERROR: "general link error",
+    ErrorCode.KEY_NOT_SET: "no PSK provisioned for the Open API channel",
+}
+
+
 class EB300Client:
     """One handshake session with one EB300 thermostat over the Open API channel."""
 
@@ -232,8 +256,8 @@ class EB300Client:
         if msg_type == OuterMessageType.ERROR:
             code = payload[0] if payload else -1
             raise HandshakeError(
-                f"Handshake failed at step 1 (server nonce): device error {code} — "
-                "PSK likely not provisioned for the Open API channel",
+                f"Handshake failed at step 1 (server nonce): device error {_error_name(code)} — "
+                + _STEP1_HINTS.get(code, "PSK likely not provisioned for the Open API channel"),
                 step=1,
                 error_code=code,
             )
@@ -249,7 +273,7 @@ class EB300Client:
         if msg_type == OuterMessageType.ERROR:
             code = payload[0] if payload else -1
             raise HandshakeError(
-                f"Handshake failed at step 3 (server hmac): device error {code} — wrong PSK?",
+                f"Handshake failed at step 3 (server hmac): device error {_error_name(code)} — wrong PSK?",
                 step=3,
                 error_code=code,
             )
@@ -288,7 +312,20 @@ class EB300Client:
             return
 
         if msg_type == OuterMessageType.ERROR:
-            _LOGGER.warning("Unexpected outer error after handshake: code %s", payload[0] if payload else None)
+            # An error frame carries no counter, so it answers every request in
+            # flight: fail them now instead of letting each one time out. After
+            # SESSION_EXPIRED (firmware 1.5+) the device has closed the channel.
+            code = payload[0] if payload else -1
+            _LOGGER.warning("Outer error after handshake: device error %s", _error_name(code))
+            if code == ErrorCode.SESSION_EXPIRED:
+                self._session_key = None
+            pending, self._pending = self._pending, {}
+            for future in pending.values():
+                if not future.done():
+                    future.set_exception(DeviceError(code))
+                    # A batch stops at its first failure and never awaits the
+                    # rest; mark them retrieved so asyncio does not log them.
+                    future.exception()
             return
         if msg_type != OuterMessageType.ENCRYPTED_DATA:
             _LOGGER.debug("Ignoring unexpected outer message type 0x%X", msg_type)
@@ -344,13 +381,17 @@ class EB300Client:
             raise DeviceError(msg.error, pid=pid)
         return msg
 
-    async def request_batch(self, requests: Sequence[tuple[int, int, bytes]]) -> list[InnerMessage]:
+    async def request_batch(
+        self, requests: Sequence[tuple[int, int, bytes]], *, raise_on_error: bool = True
+    ) -> list[InnerMessage]:
         """Send several GET/SET requests in a single encrypted frame.
 
         Cuts BLE round trips (and therefore airtime/connection-slot hold time)
         for a poll cycle that reads several PIDs at once. Responses are
-        returned in the same order as `requests`; a single device error aborts
-        the whole batch (matches `request()`'s per-call semantics).
+        returned in the same order as `requests`. By default a single device
+        error aborts the whole batch (matches `request()`'s per-call
+        semantics); with `raise_on_error=False` every response is returned and
+        the caller checks each `error` itself.
         """
         if self._session_key is None:
             raise EB300ConnectionError("Not connected: handshake not complete")
@@ -386,7 +427,7 @@ class EB300Client:
             except TimeoutError as exc:
                 self._pending.pop(counter, None)
                 raise RequestTimeoutError(pid, counter, self._request_timeout) from exc
-            if msg.error != 0:
+            if msg.error != 0 and raise_on_error:
                 raise DeviceError(msg.error, pid=pid)
             results.append(msg)
         return results
@@ -467,7 +508,8 @@ class EB300Client:
         await self.set(PID.CALIBRATION_USER, struct.pack("<hhh", room_decideg, floor_decideg, 0))
 
     async def sync_clock(self, timestamp: int | None = None) -> None:
-        await self.set(PID.NTP_TIME, struct.pack("<I", int(timestamp if timestamp is not None else time.time())))
+        """Write the device clock (0x0230). UTC epoch seconds, not local time (Rev 1.2 §5.2)."""
+        await self.set(PID.NTP_TIME, clock_payload(timestamp))
 
     async def set_home_program(self, program: HomeProgram) -> None:
         """Write the full 112-byte weekly schedule.

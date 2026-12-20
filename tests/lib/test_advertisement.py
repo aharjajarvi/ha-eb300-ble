@@ -109,13 +109,34 @@ def test_c13_interleaved_counters_kept_separate():
 
 
 def test_c13_parse_burst_chunk_layout():
-    # Package Type 0x03, counter 7, chunk_info = total=3 (high nibble), index=1 (low nibble)
+    # Package Type 0x03, counter 7, chunk_info = last index 3 (high nibble), index 1 (low nibble)
     data = bytes([0x03, 0x07, 0x31]) + b"fragment-bytes"
     chunk = parse_burst_chunk(data)
     assert chunk.counter == 7
-    assert chunk.total_chunks == 3
+    assert chunk.total_chunks == 4  # high nibble is the last index, not the count (Rev 1.2 §5.9)
     assert chunk.chunk_index == 1
     assert chunk.fragment == b"fragment-bytes"
+
+
+def test_c13_status_advert_end_to_end_from_wire_chunks():
+    """72-byte blob (nonce + 44-byte inner + tag) as the device sends it: 21/21/21/9, high nibble 3."""
+    session_key = derive_keys(PSK, CLIENT_NONCE, SERVER_NONCE).session_key
+    status = bytes(range(38))  # Thermostat Status is 38 bytes; content does not matter here
+    inner = build_inner_message(operation=0x04, pid=0x1003, counter=3, data=status)
+    blob = wrap(session_key, inner)
+    assert len(blob) == 72
+    fragments = [blob[i : i + 21] for i in range(0, 72, 21)]
+    assert [len(f) for f in fragments] == [21, 21, 21, 9]
+
+    reassembler = BurstReassembler()
+    result = None
+    for index, fragment in enumerate(fragments):
+        result = reassembler.add_chunk(parse_burst_chunk(bytes([0x03, 0x2A, 0x30 | index]) + fragment))
+        if index < 3:
+            assert result is None
+    assert result == blob
+    msg = decrypt_status_advert(session_key, result)
+    assert msg is not None and msg.pid == 0x1003 and msg.data == status
 
 
 def test_c13_parse_burst_chunk_too_short_raises():

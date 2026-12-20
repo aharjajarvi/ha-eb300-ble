@@ -84,7 +84,7 @@ def is_normal_advertisement(data: bytes) -> bool:
 class BurstChunk:
     counter: int
     chunk_index: int
-    total_chunks: int
+    total_chunks: int  # chunk count, i.e. the wire's last-chunk index + 1
     fragment: bytes
 
 
@@ -96,7 +96,10 @@ def parse_burst_chunk(data: bytes) -> BurstChunk:
         raise ProtocolError(f"Not a burst chunk: package type 0x{package_type:02X}")
     counter = data[1]
     chunk_info = data[2]
-    total_chunks = (chunk_info >> 4) & 0x0F
+    # The high nibble is the index of the *last* chunk (3 for the 72-byte status
+    # payload), not the count. Rev 1.0 of the Open API said "total chunks";
+    # Rev 1.2 corrected it, and reading it as a count drops the final chunk.
+    total_chunks = ((chunk_info >> 4) & 0x0F) + 1
     chunk_index = chunk_info & 0x0F
     fragment = bytes(data[3:])
     return BurstChunk(counter=counter, chunk_index=chunk_index, total_chunks=total_chunks, fragment=fragment)

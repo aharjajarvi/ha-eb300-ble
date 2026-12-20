@@ -9,6 +9,7 @@ The address and the serial are redacted for the same reason -- the serial *is*
 the device MAC (docs/HARDWARE_NOTES.md, "Device info is not what you would
 guess").
 """
+import dataclasses
 import json
 
 import pytest
@@ -97,6 +98,18 @@ async def test_a_faulted_sensor_shows_up_in_the_payload(hass, loaded_entry):
 
     assert payload["last_status"]["floor_sensor_error"] == "open_circuit"
     assert payload["last_status"]["room_sensor_error"] == "ok"
+    assert payload["last_status"]["regulating_sensor"] == "room"
+    assert payload["last_status"]["limiting_sensor"] == "room"
+
+
+async def test_sensor_selection_is_reported_and_unknown_values_survive(hass, loaded_entry):
+    loaded_entry.runtime_data.data = make_data(
+        dataclasses.replace(make_status(), regulating_sensor=1, limiting_sensor=7)
+    )
+    payload = await async_get_config_entry_diagnostics(hass, loaded_entry)
+
+    assert payload["last_status"]["regulating_sensor"] == "floor"
+    assert payload["last_status"]["limiting_sensor"] == "unknown_7"
 
 
 async def test_unknown_device_values_do_not_break_the_download(hass, loaded_entry):

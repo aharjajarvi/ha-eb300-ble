@@ -10,7 +10,7 @@ import struct
 from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import pairwise
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 from .const import (
     CHANNEL_OPEN_API,
@@ -142,6 +142,10 @@ class ThermostatStatusFields(TypedDict):
     floor_sensor_error: int
     current_program: int
     energy_meter: int
+    # Bytes 10 and 11: "Reserved" in Open API Rev 1.0, documented from Rev 1.2.
+    # Sensor the thermostat regulates on / limits with: 0 = room, 1 = floor.
+    regulating_sensor: NotRequired[int]
+    limiting_sensor: NotRequired[int]
 
 
 def unpack_thermostat_status(data: bytes) -> ThermostatStatusFields:
@@ -160,8 +164,8 @@ def unpack_thermostat_status(data: bytes) -> ThermostatStatusFields:
         limiting_temperature,
         _reserved6,
         time_to_target,
-        _reserved10,
-        _reserved11,
+        regulating_sensor,
+        limiting_sensor,
         relay_on,
         in_error_state,
         limited_by_limiting_sensor,
@@ -196,6 +200,8 @@ def unpack_thermostat_status(data: bytes) -> ThermostatStatusFields:
         "floor_sensor_error": floor_sensor_error,
         "current_program": current_program,
         "energy_meter": energy_meter,
+        "regulating_sensor": regulating_sensor,
+        "limiting_sensor": limiting_sensor,
     }
 
 
@@ -208,8 +214,8 @@ def pack_thermostat_status(fields: ThermostatStatusFields) -> bytes:
         fields["limiting_temperature"],
         0,
         fields["time_to_target"],
-        0,
-        0,
+        fields.get("regulating_sensor", 0),
+        fields.get("limiting_sensor", 0),
         int(fields["relay_on"]),
         int(fields["in_error_state"]),
         int(fields["limited_by_limiting_sensor"]),

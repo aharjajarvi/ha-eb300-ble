@@ -17,8 +17,8 @@ sync), and weekly schedule read/write via services.
 |---|---|
 | `custom_components/eb300_ble/` | The integration. **The only thing the Marketplace ships.** |
 | `custom_components/eb300_ble/eb300_ble/` | The protocol library. **The only copy of it.** |
-| `tests/lib/` | Library suite, 112 tests, no `homeassistant` dependency |
-| `tests/ha/` | HA-glue suite, 329 tests, pinned `homeassistant` |
+| `tests/lib/` | Library suite, 126 tests, no `homeassistant` dependency |
+| `tests/ha/` | HA-glue suite, 337 tests, pinned `homeassistant` |
 | `tools/` | Hardware bring-up CLIs — need a real device |
 | `docs/` | ARCHITECTURE, PROTOCOL, HARDWARE_NOTES, DEVELOPMENT |
 
@@ -65,7 +65,7 @@ uv run --project tests/lib ruff check .
 uv run --project tests/lib mypy
 ```
 
-441 tests, all four clean. None of them need hardware.
+463 tests, all four clean. None of them need hardware.
 
 Coverage is worth checking before believing a path is tested — `./tests/ha/run.sh
 --cov=eb300_ble --cov-report=term-missing`. Everything under

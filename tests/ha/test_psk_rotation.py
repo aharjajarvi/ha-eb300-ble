@@ -30,6 +30,10 @@ NEW_PSK = base64.b64encode(bytes(range(1, 33))).decode()
 
 REJECTED = HandshakeError("wrong PSK?", step=3, error_code=4)
 UNREACHABLE = HandshakeError("Timed out waiting for handshake response", step=0)
+# Firmware 1.5+ link errors (Open API Rev 1.2 §6): an ERROR frame like a
+# rejection, but nothing to do with the key.
+BUSY = HandshakeError("busy", step=1, error_code=22)
+MTU_TOO_SMALL = HandshakeError("mtu", step=1, error_code=23)
 
 
 @pytest.fixture(autouse=True)
@@ -62,7 +66,9 @@ async def test_rejected_key_raises_config_entry_auth_failed(hass):
         await coordinator._async_update_data()
 
 
-@pytest.mark.parametrize("error", [UNREACHABLE, EB300ConnectionError("out of range"), TimeoutError()])
+@pytest.mark.parametrize(
+    "error", [UNREACHABLE, BUSY, MTU_TOO_SMALL, EB300ConnectionError("out of range"), TimeoutError()]
+)
 async def test_connectivity_failures_stay_update_failed(hass, error):
     """A device that cannot answer must not be reported as a bad key."""
     coordinator = _coordinator(hass)
@@ -84,6 +90,28 @@ async def test_connectivity_failure_still_retries(hass):
     with patch.object(EB300Coordinator, "_run_once", side_effect=UNREACHABLE) as run_once, pytest.raises(HandshakeError):
         await coordinator._with_client(AsyncMock())
     assert run_once.call_count > 1
+
+
+async def test_busy_waits_before_the_retry(hass):
+    """Rev 1.2 §6: on BUSY, wait about a second before the next client nonce."""
+    coordinator = _coordinator(hass)
+    with (
+        patch.object(EB300Coordinator, "_run_once", side_effect=[BUSY, "ok"]) as run_once,
+        patch("eb300_ble.coordinator.asyncio.sleep", AsyncMock()) as sleep,
+    ):
+        assert await coordinator._with_client(AsyncMock()) == "ok"
+    assert run_once.call_count == 2
+    sleep.assert_awaited_once_with(1.0)
+
+
+async def test_other_retries_do_not_wait(hass):
+    coordinator = _coordinator(hass)
+    with (
+        patch.object(EB300Coordinator, "_run_once", side_effect=[MTU_TOO_SMALL, "ok"]),
+        patch("eb300_ble.coordinator.asyncio.sleep", AsyncMock()) as sleep,
+    ):
+        assert await coordinator._with_client(AsyncMock()) == "ok"
+    sleep.assert_not_awaited()
 
 
 # --- the flows' half ----------------------------------------------------

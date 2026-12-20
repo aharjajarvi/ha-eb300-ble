@@ -25,6 +25,10 @@ REQUEST_TIMEOUT_SECONDS = 20.0
 # bar, not just a nice-to-have.
 CONNECT_RETRY_ATTEMPTS = 2
 
+# Open API Rev 1.2 §6: on BUSY (firmware 1.5+), wait about a second before
+# sending the client nonce again.
+HANDSHAKE_BUSY_RETRY_DELAY = 1.0
+
 # bleak_retry_connector.establish_connection()'s own internal retry budget
 # for the "connect timed out" failure mode (default 4, ~20s each). Observed
 # on real hardware (docs/HARDWARE_NOTES.md): stacked on top of

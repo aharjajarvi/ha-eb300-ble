@@ -7,8 +7,8 @@
 > [!NOTE]
 > **Built with AI assistance.** Written largely by an AI coding assistant
 > (Claude), directed and reviewed by one human maintainer. Every feature was
-> tested on a real EB-Therm 300 and there are 441 automated tests, but it has
-> only been validated in one house, on two devices (firmware 1.2 and 1.3), and
+> tested on a real EB-Therm 300 and there are 463 automated tests, but it has
+> only been validated in one house, on two devices (firmware 1.2, 1.3 and 1.7), and
 > no third party has reviewed the code. It controls your heating: read the
 > known gaps in [`docs/HARDWARE_NOTES.md`](docs/HARDWARE_NOTES.md) before
 > pointing automations at it.
@@ -56,7 +56,7 @@ fails during setup rather than silently later.
 |---|---|
 | Home Assistant | **2026.11.0** or newer |
 | Radio | A Bluetooth adapter on the HA host, **or** an ESPHome Bluetooth proxy in range. Proxies are tested and work. |
-| Hardware | Ebeco EB-Therm 300. Developed against firmware 1.2, batch 2603; also in daily use on firmware 1.3, batch 2606. |
+| Hardware | Ebeco EB-Therm 300. Developed against firmware 1.2, batch 2603; in daily use on firmware 1.3, batch 2606; both now run firmware 1.7. |
 
 ---
 
@@ -106,7 +106,7 @@ settings entities — and two optional derived sensors, power and energy.
 | Screensaver | `select` | See [the note below](#screensaver-has-fewer-real-modes-than-the-protocol) — on the tested firmware only `off` differs visually. |
 | Room sensor calibration | `number` | −5.0 … +5.0 °C offset. |
 | Floor sensor calibration | `number` | −5.0 … +5.0 °C offset. |
-| Sync clock | `button` | Pushes Home Assistant's time to the thermostat. |
+| Sync clock | `button` | Pushes Home Assistant's time to the thermostat. Every poll also does this, as Ebeco's app does on each connection; the button is for doing it right now. |
 
 ### Readings
 
@@ -399,7 +399,7 @@ Two test suites, 441 tests, no thermostat required:
 
 ## Credits and legal
 
-Implements the **Ebeco EB300 Open Local API, Rev 1.0** — *source: Ebeco AB*,
+Implements the **Ebeco EB300 Open Local API, Rev 1.2** — *source: Ebeco AB*,
 <https://www.ebeco.com/en/solutions/underfloor-heating/ebeco-open-api>.
 
 "Ebeco" and "EB-Therm" are trademarks of Ebeco AB. This is an independent,

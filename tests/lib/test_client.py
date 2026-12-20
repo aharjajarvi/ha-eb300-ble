@@ -89,10 +89,45 @@ async def test_both_rejection_shapes_report_psk_rejection():
         (0, None),  # timed out waiting for a handshake response
         (1, None),  # malformed/unexpected message type at step 1
         (3, None),  # malformed/unexpected message type at step 3
+        (1, 20),  # COMMUNICATION_ERROR
+        (1, 21),  # SESSION_EXPIRED (firmware 1.5+)
+        (1, 22),  # BUSY (firmware 1.5+): another handshake, or throttling
+        (1, 23),  # MTU_TOO_SMALL (firmware 1.5+)
     ],
 )
 def test_transient_handshake_failures_are_not_psk_rejections(step, error_code):
     assert not HandshakeError("x", step=step, error_code=error_code).is_psk_rejection
+
+
+@pytest.mark.parametrize("error_code", [7, 11, 19])  # no key provisioned, HMAC rejected, KEY_NOT_SET
+def test_key_errors_are_psk_rejections(error_code):
+    assert HandshakeError("x", step=1, error_code=error_code).is_psk_rejection
+
+
+async def test_busy_at_step_1_is_named_and_not_a_rejection():
+    device = FakeEB300(PSK)
+    device.nonce_error = 22
+    with pytest.raises(HandshakeError) as exc_info:
+        await EB300Client(device, PSK).connect()
+    assert exc_info.value.is_busy
+    assert not exc_info.value.is_psk_rejection
+    assert "BUSY" in str(exc_info.value)
+
+
+async def test_an_error_frame_fails_requests_in_flight_instead_of_timing_out():
+    """An 0x4F frame carries no counter. After SESSION_EXPIRED (firmware 1.5+)
+    the device has closed the channel; waiting out the request timeout gains nothing."""
+    device = FakeEB300(PSK)
+    client = EB300Client(device, PSK, request_timeout=5.0)
+    await client.connect()
+    device.drop_next_response = True
+    task = asyncio.ensure_future(client.get(PID.PING))
+    await asyncio.sleep(0)
+    client._on_notify(build_outer(OuterMessageType.ERROR, bytes([ErrorCode.SESSION_EXPIRED])))
+    with pytest.raises(DeviceError) as exc_info:
+        await asyncio.wait_for(task, timeout=1.0)
+    assert exc_info.value.error_code == ErrorCode.SESSION_EXPIRED
+    assert not client.is_connected
 
 
 def test_step_4_hmac_mismatch_is_a_psk_rejection():
@@ -224,7 +259,7 @@ async def test_unexpected_outer_message_type_is_ignored():
     device = FakeEB300(PSK)
     client = EB300Client(device, PSK)
     await client.connect()
-    client._on_notify(build_outer(OuterMessageType.CLOSE_CONNECTION))
+    client._on_notify(build_outer(OuterMessageType.CLOSE_SESSION))
     await client.ping()
 
 

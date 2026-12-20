@@ -78,6 +78,8 @@ def test_c4_thermostat_status_field_offsets():
         "floor_sensor_error": 2,
         "current_program": 1,
         "energy_meter": 123456,
+        "regulating_sensor": 1,
+        "limiting_sensor": 0,
     }
     raw = pack_thermostat_status(fields)
     assert len(raw) == THERMOSTAT_STATUS_LEN
@@ -89,6 +91,7 @@ def test_c4_thermostat_status_field_offsets():
     assert struct.unpack_from("<h", raw, 2)[0] == 225  # CurrentSetTemperature
     assert struct.unpack_from("<h", raw, 4)[0] == -50  # LimitingTemperature
     assert struct.unpack_from("<H", raw, 8)[0] == 42  # TimeToTarget
+    assert raw[10] == 1 and raw[11] == 0  # RegulatingSensor, LimitingSensor (Rev 1.2)
     assert raw[12] == 1  # RelayOn
     assert raw[13] == 0  # InErrorState
     assert raw[14] == 1  # LimitedByLimitingSensor
@@ -102,7 +105,7 @@ def test_c4_thermostat_status_field_offsets():
 def test_c4_all_error_flag_bits_decoded():
     from eb300_ble.models import ThermostatStatus
 
-    all_named_bits = 0x0002 | 0x0004 | 0x0010 | 0x0020 | 0x0040 | 0x0080 | 0x0100 | 0x0200 | 0x0400 | 0x1000 | 0x2000 | 0x4000
+    all_named_bits = 0x0002 | 0x0004 | 0x0010 | 0x0020 | 0x0040 | 0x0080 | 0x0100 | 0x0200 | 0x0400 | 0x1000 | 0x4000  # Rev 1.2: 0x2000 reserved
     status = ThermostatStatus(
         error_flags=all_named_bits,
         current_set_temperature=0,
@@ -120,7 +123,7 @@ def test_c4_all_error_flag_bits_decoded():
         current_program=0,
         energy_meter=0,
     )
-    assert len(status.active_error_flags) == 12
+    assert len(status.active_error_flags) == 11
 
 
 # ── C-5: status length guard ─────────────────────────────────────────────
